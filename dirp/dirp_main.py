@@ -13,6 +13,10 @@ from utils import MyStableDiffusionPipeline
 IMAGE_EXTENSIONS = {'.jpg', '.jpeg', '.png', '.bmp', '.webp'}
 
 
+# Budget convention: the paper defines budgets in [0,1] pixel space
+# (perturb budget = 16/255, attack budget = 24/255). Because images
+# are normalized to [-1,1] in this code, all budgets are doubled.
+# The default eps=48/255 here corresponds to 24/255 in [0,1] paper notation.
 class Delta(nn.Module):
     def __init__(self, eps: float = 48 / 255):
         super().__init__()
@@ -157,7 +161,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument('--model', default='stabilityai/stable-diffusion-2-1-base')
     parser.add_argument('--cache_dir', default=None)
     parser.add_argument('--device', default='cuda:0')
-    parser.add_argument('--eps', type=float, default=48 / 255, help='Perturbation budget')
+    parser.add_argument('--eps', type=float, default=48 / 255,
+                        help='Attack budget in [-1,1] space (default 48/255 = 24/255 in [0,1] paper notation)')
     parser.add_argument('--epochs', type=int, default=500, help='Optimization epochs per image')
     return parser.parse_args()
 

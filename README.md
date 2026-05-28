@@ -116,6 +116,8 @@ bash scripts/attack_dirp.sh
 
 Outputs are saved to `data/<dataset>/<protection>_dirp/<subset>/`.
 
+> **Budget note**: In the paper, budgets are defined in [0,1] pixel space: the protection perturbation budget is **16/255** and the DIRP attack budget is **24/255**. Because the code normalizes images to [−1,1], both budgets are doubled in practice. The default `--eps 0.188235` (≈ 48/255) therefore corresponds to an attack budget of **24/255** in paper notation.
+
 #### Other Attack Baselines
 
 Run the following baselines using their original repositories and place results in `data/<dataset>/<protection>_<attack>/<subset>/`:

@@ -17,7 +17,11 @@ CACHE_DIR=""   # set to local cache path if model is downloaded, e.g. /path/to/h
 
 # =========================
 # =========================
-EPS=0.188235   # 48/255
+# Budget note: the paper defines budgets in [0,1] pixel space
+# (perturb budget = 16/255, attack budget = 24/255). In the code,
+# images are normalized to [-1,1], so budgets are doubled.
+# The default EPS below corresponds to 24/255 in [0,1] space.
+EPS=0.188235   # 48/255 in [-1,1] space = 24/255 in [0,1] paper notation
 EPOCHS=500
 
 if [[ "$DATASET" == "wikiart" ]]; then
