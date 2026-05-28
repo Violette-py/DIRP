@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.DS_Store
+.env
+.venv/
+data/
+outputs/
+wandb/
+*.log
+*.out
+*.csv
+*.xlsx
