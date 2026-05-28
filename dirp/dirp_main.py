@@ -36,6 +36,7 @@ class Trainer(nn.Module):
         images: list,
         model_id: str,
         eps: float = 48 / 255,
+        lr: float = 1.0,
         epochs: int = 500,
         device: str = 'cuda',
         cache_dir: str = None,
@@ -50,7 +51,7 @@ class Trainer(nn.Module):
             dim=0,
         )
         self.delta = Delta(eps=eps).to(device)
-        self.optimizer = torch.optim.Adam(self.delta.parameters(), lr=1)
+        self.optimizer = torch.optim.Adam(self.delta.parameters(), lr=lr)
         self.lr_scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
             self.optimizer, T_max=epochs, eta_min=0.,
         )
@@ -163,6 +164,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument('--device', default='cuda:0')
     parser.add_argument('--eps', type=float, default=48 / 255,
                         help='Attack budget in [-1,1] space (default 48/255 = 24/255 in [0,1] paper notation)')
+    parser.add_argument('--lr', type=float, default=1.0, help='Adam learning rate for delta optimization')
     parser.add_argument('--epochs', type=int, default=500, help='Optimization epochs per image')
     return parser.parse_args()
 
@@ -194,6 +196,7 @@ def main():
             images=[img] * 2,
             model_id=args.model,
             eps=args.eps,
+            lr=args.lr,
             epochs=args.epochs,
             device=args.device,
             cache_dir=args.cache_dir,

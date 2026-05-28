@@ -104,6 +104,7 @@ python dirp/dirp_main.py \
   --output_dir data/wikiart/mist_dirp/claude-monet \
   --model      stabilityai/stable-diffusion-2-1-base \
   --eps        0.188235 \
+  --lr         1.0 \
   --epochs     500 \
   --device     cuda:0
 ```

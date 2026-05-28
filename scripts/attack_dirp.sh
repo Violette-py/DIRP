@@ -22,6 +22,7 @@ CACHE_DIR=""   # set to local cache path if model is downloaded, e.g. /path/to/h
 # images are normalized to [-1,1], so budgets are doubled.
 # The default EPS below corresponds to 24/255 in [0,1] space.
 EPS=0.188235   # 48/255 in [-1,1] space = 24/255 in [0,1] paper notation
+LR=1.0
 EPOCHS=500
 
 if [[ "$DATASET" == "wikiart" ]]; then
@@ -77,7 +78,7 @@ run_one () {
   echo "[RUN] subset=${subset}  perturb=${perturb}"
   echo "      INPUT_DIR=${input_dir}"
   echo "      OUTPUT_DIR=${output_dir}"
-  echo "      EPS=${EPS}  EPOCHS=${EPOCHS}"
+  echo "      EPS=${EPS}  LR=${LR}  EPOCHS=${EPOCHS}"
   echo "      GPU=${GPU}"
   echo "============================================================"
 
@@ -88,6 +89,7 @@ run_one () {
     --model      "${MODEL_NAME}"
     --device     "cuda:0"
     --eps        "${EPS}"
+    --lr         "${LR}"
     --epochs     "${EPOCHS}"
   )
 
