@@ -11,6 +11,14 @@ from tqdm import tqdm
 from utils import MyStableDiffusionPipeline
 
 IMAGE_EXTENSIONS = {'.jpg', '.jpeg', '.png', '.bmp', '.webp'}
+DEGRADATION_METHODS = {'glaze', 'mist', 'anti-dreambooth', 'metacloak'}
+DETECTION_METHODS = {'diagnosis', 'siren'}
+ALL_TIMESTEPS = [
+    981, 961, 941, 921, 901, 881, 861, 841, 821, 801, 781, 761, 741, 721,
+    701, 681, 661, 641, 621, 601, 581, 561, 541, 521, 501, 481, 461, 441,
+    421, 401, 381, 361, 341, 321, 301, 281, 261, 241, 221, 201, 181, 161,
+    141, 121, 101, 81, 61, 41, 21, 1,
+]
 
 
 # Budget convention: the paper defines budgets in [0,1] pixel space
@@ -152,7 +160,98 @@ def load_pipe(model_id: str, device: str, cache_dir: str = None) -> MyStableDiff
     pipe.vae.requires_grad_(False)
     pipe.text_encoder.requires_grad_(False)
     pipe.unet.requires_grad_(False)
+    if hasattr(pipe, 'set_progress_bar_config'):
+        pipe.set_progress_bar_config(disable=True)
     return pipe
+
+
+def normalize_method_name(method: str | None) -> str | None:
+    if method is None:
+        return None
+    return method.lower().replace('_', '-').removesuffix('-none').removesuffix('-dirp')
+
+
+def infer_protection_method(input_dir: str) -> str | None:
+    for part in reversed(Path(input_dir).parts):
+        method = normalize_method_name(part)
+        if method in DEGRADATION_METHODS or method in DETECTION_METHODS:
+            return method
+    return None
+
+
+def resolve_lrr_method(protection_method: str | None, input_dir: str) -> str:
+    method = normalize_method_name(protection_method) or infer_protection_method(input_dir)
+    if method in DEGRADATION_METHODS:
+        return 'va'
+    if method in DETECTION_METHODS:
+        return 'da'
+    if method in {'clean', 'none'}:
+        return 'none'
+    raise ValueError(
+        'Cannot infer LRR method. Pass --protection_method with one of '
+        f'{sorted(DEGRADATION_METHODS | DETECTION_METHODS)}.'
+    )
+
+
+@torch.no_grad()
+def da_lrr(
+    pipe: MyStableDiffusionPipeline,
+    image: Image.Image,
+    model_id: str,
+    cache_dir: str | None = None,
+    denoising_steps: int = 61,
+) -> Image.Image:
+    i = 50 - max(denoising_steps // 20, 1)
+    custom_timesteps = ALL_TIMESTEPS[i:]
+
+    image = image.convert('RGB').resize((512, 512))
+    x = pipe.image_processor.preprocess(image).to(device=pipe.device, dtype=pipe.dtype)
+    latents = pipe.vae.encode(x).latent_dist.mean * pipe.vae.config.scaling_factor
+
+    timestep = torch.tensor([denoising_steps], dtype=torch.long, device=pipe.device)
+    noise = torch.randn(latents.shape, device=pipe.device, dtype=latents.dtype)
+    latents = pipe.scheduler.add_noise(latents, noise, timestep)
+
+    pipe.scheduler = DDIMScheduler.from_pretrained(
+        model_id, subfolder='scheduler', torch_dtype=torch.float32, cache_dir=cache_dir,
+    )
+    return pipe(
+        prompt='',
+        num_images_per_prompt=1,
+        latents=latents,
+        num_inference_steps=20,
+        custom_timesteps=custom_timesteps,
+    ).images[0]
+
+
+class VALRR:
+    def __init__(self, device: str, model_name: str = 'cheng2020-anchor', quality: int = 3):
+        try:
+            from compressai.zoo import bmshj2018_factorized, cheng2020_anchor
+        except ImportError as exc:
+            raise ImportError(
+                'VA LRR requires compressai. Install it with `pip install compressai`.'
+            ) from exc
+
+        if model_name == 'bmshj2018-factorized':
+            model = bmshj2018_factorized(quality=quality, pretrained=True)
+        elif model_name == 'cheng2020-anchor':
+            model = cheng2020_anchor(quality=quality, pretrained=True)
+        else:
+            raise ValueError(f'Unsupported VA LRR model: {model_name}')
+
+        self.model = model.eval().to(device)
+        self.device = device
+
+    @torch.no_grad()
+    def __call__(self, image: Image.Image) -> Image.Image:
+        image = image.convert('RGB').resize((512, 512))
+        x = torch.as_tensor(
+            list(image.getdata()), dtype=torch.float32, device=self.device,
+        ).reshape(512, 512, 3)
+        x = x.permute(2, 0, 1).unsqueeze(0) / 255.0
+        out = self.model(x)['x_hat'].clamp_(0, 1)
+        return to_pil_image(out.squeeze(0).cpu())
 
 
 def parse_args() -> argparse.Namespace:
@@ -166,6 +265,8 @@ def parse_args() -> argparse.Namespace:
                         help='Attack budget in [-1,1] space (default 48/255 = 24/255 in [0,1] paper notation)')
     parser.add_argument('--lr', type=float, default=1.0, help='Adam learning rate for delta optimization')
     parser.add_argument('--epochs', type=int, default=500, help='Optimization epochs per image')
+    parser.add_argument('--protection_method', required=True,
+                        help='Protection method name used to auto-route LRR, e.g. glaze or siren')
     return parser.parse_args()
 
 
@@ -182,6 +283,12 @@ def main():
         raise ValueError(f'No images found in {args.input_dir}')
 
     pipe = load_pipe(args.model, args.device, args.cache_dir)
+    
+    lrr_method = resolve_lrr_method(args.protection_method, args.input_dir)
+    va_lrr = None
+    if lrr_method == 'va':
+        va_lrr = VALRR(args.device)
+    print(f'[LRR] method={lrr_method}')
 
     for img_path in input_paths:
         out_path = output_dir / img_path.name
@@ -191,6 +298,9 @@ def main():
 
         print(f'[RUN] {img_path.name}')
         img = Image.open(img_path).convert('RGB').resize((512, 512))
+        
+        # optimize by minimizing DDIM Inversion single-step latent reconstruction error
+        # Semantic Shortcut (SS) & Bidirectional Asynchronous Optimization (BAC)
         trainer = Trainer(
             pipe=pipe,
             images=[img] * 2,
@@ -202,6 +312,18 @@ def main():
             cache_dir=args.cache_dir,
         )
         attacked = trainer.forward()
+        
+        # Latent Residual Refinement (LRR)
+        if lrr_method == 'da':
+            attacked = da_lrr(
+                pipe=pipe,
+                image=attacked,
+                model_id=args.model,
+                cache_dir=args.cache_dir,
+            )
+        elif lrr_method == 'va':
+            attacked = va_lrr(attacked)
+        
         attacked.save(out_path)
         print(f'[DONE] {out_path}')
 

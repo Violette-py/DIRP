@@ -91,6 +91,7 @@ run_one () {
     --eps        "${EPS}"
     --lr         "${LR}"
     --epochs     "${EPOCHS}"
+    --protection_method "${perturb}"
   )
 
   if [[ -n "${CACHE_DIR}" ]]; then
