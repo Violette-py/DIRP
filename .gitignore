@@ -10,3 +10,6 @@ wandb/
 *.out
 *.csv
 *.xlsx
+
+data/
+result*/
