@@ -81,7 +81,7 @@ Run the protection baselines using their original implementations and save outpu
 
 **Degradation-based protection baselines (on Wikiart):**
 - [Glaze (USENIX'23)](https://glaze.cs.uchicago.edu/)
-- [AdvDm/Mist (ICML'23)](https://github.com/psyker-team/mist)
+- [AdvDM/Mist (ICML'23)](https://github.com/psyker-team/mist)
 - [Anti-DreamBooth (ICCV'23)](https://github.com/VinAIResearch/Anti-DreamBooth)
 - [MetaCloak (CVPR'24)](https://github.com/liuyixin-louis/MetaCloak)
 
@@ -100,6 +100,7 @@ To run DIRP on a single folder of protected images:
 
 ```bash
 python dirp/dirp_main.py \
+  --protection_method mist \
   --input_dir  data/wikiart/mist_none/claude-monet \
   --output_dir data/wikiart/mist_dirp/claude-monet \
   --model      stabilityai/stable-diffusion-2-1-base \
@@ -118,6 +119,8 @@ bash scripts/attack_dirp.sh
 Outputs are saved to `data/<dataset>/<protection>_dirp/<subset>/`.
 
 > **Budget note**: In the paper, budgets are defined in [0,1] pixel space: the protection perturbation budget is **16/255** and the DIRP attack budget is **24/255**. Because the code normalizes images to [−1,1], both budgets are doubled in practice. The default `--eps 0.188235` (≈ 48/255) therefore corresponds to an attack budget of **24/255** in paper notation.
+
+Latent Residual Refinement (LRR) is routed automatically from `--protection_method`. Degradation-based methods (`glaze`, `mist`, `anti-dreambooth`, `metacloak`) use the `va` post-processing. Detection-based methods (`diagnosis`, `siren`) use the `da` post-processing.
 
 #### Other Attack Baselines
 
