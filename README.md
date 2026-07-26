@@ -1,5 +1,7 @@
 # DIRP (ICML 2026)
 
+[![OpenReview](https://img.shields.io/badge/OpenReview-Paper-8C1B13?logo=openreview&logoColor=white)](https://openreview.net/pdf?id=A2KdZrSSZl)
+
 This repository contains the official implementation of the paper **"DDIM Inversion as a Perturbation Amplifier: Breaking Mimicry Protection via Reconstruction Error Minimization" (ICML 2026)**.
 
 ## 📖 Introduction
