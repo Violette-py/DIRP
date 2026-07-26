@@ -228,4 +228,12 @@ Both scripts iterate over all subsets, protection methods, and attack methods co
 
 ## 🔗 Citation
 
-If you find this repository useful, please cite our paper.
+If you find this repository useful, please cite our paper:
+
+```text
+@inproceedings{qiuddim,
+  title={DDIM Inversion as a Perturbation Amplifier: Breaking Mimicry Protection via Reconstruction Error Minimization},
+  author={Qiu, Huming and Chen, Peiyi and Zhang, Mi and Hong, Geng and You, Xiaoyu and Wen, Mi and Yang, Min},
+  booktitle={Forty-third International Conference on Machine Learning}
+}
+```
